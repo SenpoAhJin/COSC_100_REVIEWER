@@ -1,4 +1,4 @@
-﻿const CACHE = 'cosc100-offline-v1';
+const CACHE = 'cosc100-offline-v2';
 const FILES = ['./', './index.html', './assets/style.css', './assets/data.js', './assets/app.js', './manifest.webmanifest', './icon.svg', './COSC-100-MODULE-FINAL-.docx.pdf', './COSC%20100%20MODULE%202025-2026.pdf'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

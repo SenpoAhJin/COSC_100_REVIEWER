@@ -1,4 +1,4 @@
-﻿const $ = s => document.querySelector(s);
+const $ = s => document.querySelector(s);
 const key = 'cosc100-study-v1';
 let stats = {};
 try { stats = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (_) { stats = {}; }
@@ -19,16 +19,41 @@ function answer(choice){if(answered)return;answered=true;const q=round[position]
 $('#start').onclick=start;$('#startDiagnostic').onclick=()=>{$('#mode').value='diagnostic';$('#topic').value='all';show('quiz');start();};$('#startWeak').onclick=()=>{$('#mode').value='weak';$('#topic').value='all';show('quiz');start();};$('#reset').onclick=()=>{if(confirm('Erase all progress on this browser?')){stats={};try{localStorage.removeItem(key);}catch(_){}progress();}};
 show('home');
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  const status = document.querySelector('#offline-status');
-  navigator.serviceWorker.register('./service-worker.js').then(() => navigator.serviceWorker.ready).then(async () => {
-    const cache = await caches.open('cosc100-offline-v1');
+const offlineStatus = document.querySelector('#offline-status');
+const retryOffline = document.querySelector('#retry-offline');
+async function prepareOffline() {
+  retryOffline.hidden = true;
+  offlineStatus.textContent = 'Downloading offline files, including both PDFs. Please stay connected?';
+  try {
+    const registration = await navigator.serviceWorker.register('./service-worker.js');
+    await registration.update();
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Offline setup timed out')), 45000));
+    const installing = registration.installing || registration.waiting;
+    if (installing && installing.state !== 'activated') {
+      await Promise.race([new Promise((resolve, reject) => {
+        const check = () => { if (installing.state === 'activated') resolve(); else if (installing.state === 'redundant') reject(new Error('Offline installation failed')); };
+        installing.addEventListener('statechange', check); check();
+      }), timeout]);
+    }
+    await Promise.race([navigator.serviceWorker.ready, timeout]);
+    const cache = await caches.open('cosc100-offline-v2');
     const required = ['./', './index.html', './assets/style.css', './assets/data.js', './assets/app.js', './manifest.webmanifest', './icon.svg', './COSC-100-MODULE-FINAL-.docx.pdf', './COSC%20100%20MODULE%202025-2026.pdf'];
     const matches = await Promise.all(required.map(file => cache.match(file)));
-    status.textContent = matches.every(Boolean) ? 'Ready for offline use on this browser. Bookmark this page or add it to your home screen.' : 'Offline download incomplete. Stay online and reload to try again.';
-  }).catch(() => { status.textContent = 'Offline setup failed. Check your connection and reload to try again.'; });
-} else if (location.protocol === 'file:') {
-  document.querySelector('#offline-status').textContent = 'Local copy: keep all downloaded files together for offline use.';
+    if (!matches.every(Boolean)) throw new Error('Offline files are incomplete');
+    if (!navigator.serviceWorker.controller) {
+      await Promise.race([new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, {once:true})), timeout]);
+    }
+    offlineStatus.textContent = 'Ready for offline use on this browser. Bookmark this page or add it to your home screen.';
+  } catch (_) {
+    offlineStatus.textContent = 'Offline setup did not finish. Check your connection, then tap Retry offline setup. Keep this page open until it says Ready.';
+    retryOffline.hidden = false;
+  }
+}
+retryOffline.addEventListener('click', prepareOffline);
+if (location.protocol === 'file:') {
+  offlineStatus.textContent = 'Local copy: keep all downloaded files together for offline use.';
+} else if ('serviceWorker' in navigator && 'caches' in window) {
+  prepareOffline();
 } else {
-  document.querySelector('#offline-status').textContent = 'This browser does not support offline setup. Try a current mobile browser.';
+  offlineStatus.textContent = 'This browser does not support offline setup. Try a current mobile browser.';
 }
