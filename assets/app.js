@@ -18,3 +18,17 @@ function renderQuestion(){answered=false;if(position>=round.length){$('#quiz-are
 function answer(choice){if(answered)return;answered=true;const q=round[position].q,correct=choice===q[3],s=getStat(q[0]); s.attempts++;if(correct){s.correct++;s.streak++;score++;}else s.streak=0;stats[q[0]]=s;save();document.querySelectorAll('[data-answer]').forEach(b=>b.disabled=true);$('#feedback').innerHTML=`<div class="feedback ${correct?'':'wrong'}"><strong>${correct?'Correct':'Not quite'}</strong><p>Answer: ${escapeHTML(q[2][q[3]])}</p><p>${escapeHTML(q[4])}</p><p>Topic streak: ${s.streak}. ${correct?'Explain why the other choices are wrong.':'Revisit the lesson and explain the answer before continuing.'}</p></div><button class="primary" id="next">${position===round.length-1?'See results':'Next question'} →</button>`;$('#next').onclick=()=>{position++;renderQuestion();};}
 $('#start').onclick=start;$('#startDiagnostic').onclick=()=>{$('#mode').value='diagnostic';$('#topic').value='all';show('quiz');start();};$('#startWeak').onclick=()=>{$('#mode').value='weak';$('#topic').value='all';show('quiz');start();};$('#reset').onclick=()=>{if(confirm('Erase all progress on this browser?')){stats={};try{localStorage.removeItem(key);}catch(_){}progress();}};
 show('home');
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const status = document.querySelector('#offline-status');
+  navigator.serviceWorker.register('./service-worker.js').then(() => navigator.serviceWorker.ready).then(async () => {
+    const cache = await caches.open('cosc100-offline-v1');
+    const required = ['./', './index.html', './assets/style.css', './assets/data.js', './assets/app.js', './manifest.webmanifest', './icon.svg', './COSC-100-MODULE-FINAL-.docx.pdf', './COSC%20100%20MODULE%202025-2026.pdf'];
+    const matches = await Promise.all(required.map(file => cache.match(file)));
+    status.textContent = matches.every(Boolean) ? 'Ready for offline use on this browser. Bookmark this page or add it to your home screen.' : 'Offline download incomplete. Stay online and reload to try again.';
+  }).catch(() => { status.textContent = 'Offline setup failed. Check your connection and reload to try again.'; });
+} else if (location.protocol === 'file:') {
+  document.querySelector('#offline-status').textContent = 'Local copy: keep all downloaded files together for offline use.';
+} else {
+  document.querySelector('#offline-status').textContent = 'This browser does not support offline setup. Try a current mobile browser.';
+}
